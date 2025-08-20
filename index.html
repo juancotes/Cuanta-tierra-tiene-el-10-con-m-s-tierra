@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>¿Cuánta tierra tiene el 10% con más tierra? – Buscador por municipio</title>
+  <style>
+    /* Paleta solicitada */
+    :root{
+      --forest:#2E7D32;   /* Verde bosque */
+      --light:#81C784;    /* Verde claro */
+      --mustard:#FBC02D;  /* Amarillo mostaza */
+      --orange:#F57C00;   /* Naranja */
+      --dark:#424242;     /* Gris oscuro */
+      --white:#FFFFFF;    /* Blanco */
+      --red:#E53935;      /* Rojo para la bolita/alerta */
+
+      --bg:#f8faf9;
+      --ink:#0f172a;
+      --muted:#6b7280;
+      --ring:#9ad6a6;
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; background:var(--bg); color:var(--ink);
+      font: 16px/1.4 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, "Helvetica Neue", Arial, "Apple Color Emoji", "Segoe UI Emoji";
+    }
+    header{
+      position:sticky; top:0; z-index:10;
+      backdrop-filter:saturate(1.1) blur(8px);
+      background:linear-gradient(0deg, rgba(255,255,255,.9), rgba(255,255,255,.9));
+      border-bottom:1px solid #e5e7eb;
+    }
+    .wrap{ max-width:880px; margin:0 auto; padding:18px 18px 24px; }
+    h1{ margin:0 0 6px; font-size: clamp(18px, 2.4vw, 24px); }
+    .sub{ margin:0; color:#64748b; }
+
+    main .wrap{ padding: 20px 18px 48px; }
+
+    .search{
+      display:grid; grid-template-columns: 1fr auto; gap:.65rem;
+      margin:16px 0 10px;
+    }
+    .search input[type="text"]{
+      padding:.75rem 1rem; border:1.2px solid #e5e7eb; border-radius:12px; outline: none;
+      background:#fff; color:var(--ink);
+      box-shadow: 0 1px 0 rgba(0,0,0,.02), inset 0 0 0 1px rgba(255,255,255,.4);
+    }
+    .search input[type="text"]:focus{
+      border-color: var(--ring); box-shadow: 0 0 0 3px rgba(154,214,166,.25);
+    }
+    .search button{
+      padding:.78rem 1.05rem; border:1.2px solid var(--forest); border-radius:12px;
+      background: var(--forest); color:#fff; cursor:pointer; font-weight:700;
+    }
+    .search button:hover{ filter: saturate(1.05) brightness(1.02); }
+    .search button:focus{ outline: none; box-shadow: 0 0 0 3px rgba(154,214,166,.3); }
+
+    .suggest{
+      position:relative; margin-top:4px;
+      border:1px solid #e5e7eb; border-radius:12px; overflow:hidden;
+      background:#fff;
+    }
+    .sug-item{
+      display:flex; gap:.5rem; align-items:baseline; padding:.55rem .8rem; cursor:pointer;
+      border-left:3px solid transparent;
+    }
+    .sug-item + .sug-item{ border-top:1px dashed #eef2f7; }
+    .sug-item:hover{ background:#f8fafc; border-left-color: var(--light); }
+    .sug-name{ font-weight:700; color:#0f172a; }
+    .sug-depto{ color:#64748b; }
+
+    .status{ margin:10px 0 0; color:#6b7280; min-height:1.2em; }
+
+    .card{
+      margin-top:16px; padding:16px; background:#fff; border:1px solid #e5e7eb; border-radius:14px;
+      box-shadow: 0 8px 30px rgba(2,12,27,.06);
+    }
+    .legend{ color:#64748b; margin:0 0 10px; }
+
+    .dots{
+      display:grid; grid-template-columns: repeat(10, 1fr); gap:.5rem; margin: 10px 0 14px;
+    }
+    .dot{
+      width:26px; height:26px; border-radius:50%;
+      background: radial-gradient(circle at 60% 35%, #fff, #f7f7f7);
+      box-shadow: inset 0 0 0 1px rgba(0,0,0,.06), 0 1px 0 rgba(0,0,0,.03);
+      border:1px solid #e5e7eb;
+    }
+    .dot.red{
+      background: radial-gradient(circle at 60% 35%, #ffeded, #ffd6d6 55%, #ffc0c0);
+      box-shadow: inset 0 0 0 1px rgba(229,57,53,.25), 0 1px 0 rgba(229,57,53,.12);
+      border-color: #ffc4c4;
+      animation: none;
+    }
+
+    .barwrap{
+      position:relative; border:1px solid #e5e7eb; border-radius:12px; overflow:hidden;
+      background: linear-gradient(0deg, #fbfdfb, #f5fbf6);
+      height:36px; margin: 4px 0 6px;
+    }
+    .barwrap::before{
+      content:''; position:absolute; inset:0;
+      border-radius:12px; pointer-events:none;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.6);
+    }
+    .barred{
+      position:absolute; inset:0 60% 0 0; /* ancho dinámico en JS */
+      background:
+        repeating-linear-gradient(
+          135deg,
+          rgba(255,220,120,.18) 0px,
+          rgba(255,220,120,.18) 8px,
+          rgba(255,220,120,.0) 8px,
+          rgba(255,220,120,.0) 14px
+        ),
+        linear-gradient(90deg, #ff6b6b, #ff8e53);
+      transition: inset .8s cubic-bezier(.2,.8,.2,1);
+    }
+    .barlabel{
+      position:absolute; inset:0; display:grid; place-items:center;
+      color:#0b1320; font-weight:900; text-shadow: 0 1px 0 rgba(255,255,255,.6);
+      letter-spacing:.2px;
+    }
+
+    .msg{ margin:10px 0 0; }
+    .muted{ color:#6b7280; }
+
+    @media (max-width: 600px){
+      .wrap{ padding: 14px; }
+      .search{ grid-template-columns: 1fr auto; gap:.45rem; }
+      .search input[type="text"]{ padding:.7rem .85rem; }
+      .search button{ padding:.72rem .9rem; }
+      .dot{ width:22px; height:22px; }
+    }
+  </style>
+
+  <!-- ============== PARCHE DE DISEÑO (solo UI) ============== -->
+  <style>
+  /* === Ajustes de diseño minimalistas (sin tocar cálculos) === */
+
+  /* 1) Bolitas minimalistas */
+  .dots{ gap:.4rem; grid-template-columns: repeat(10, minmax(14px, 1fr)); }
+  .dot{
+    background:#fff; border:1px solid #000205; box-shadow:none; aspect-ratio:1/1; border-radius:50%;
+  }
+  .dot.red{
+    background: var(--red); border-color:#d32f2f;
+    /* sin animación */
+  }
+
+  /* 2) Barra más sobria y legible */
+  .barwrap{
+    background: linear-gradient(0deg, #f0f7f2, #e7f2ea);
+    border:1px solid #cbe7d0; border-radius:12px; position:relative; overflow:hidden; height:34px;
+  }
+  .barwrap::before{ content:none; } /* quita el borde interior */
+  .barred{
+    background: linear-gradient(90deg, var(--red), var(--orange));
+    inset:0 100% 0 0; transition: inset .9s cubic-bezier(.2,.8,.2,1);
+  }
+  .barred::after{ content:none; } /* quita las diagonales mostaza */
+  .barlabel{
+    color:#1f2937; text-shadow:none; font-weight:800; letter-spacing:.2px;
+  }
+
+    /* Texto del mensaje más grande */
+  #msg {
+    font-size: 1.25rem;   /* ≈ 20px */
+    line-height: 1.5;     /* más legible */
+  }
+
+  /* 3) Contraste y estados */
+  .sub, .status, .legend{ color:#4b5563; }             /* sube contraste */
+  .search input[type="text"]::placeholder{ color:#9ca3af; }
+  .search button{ font-weight:800; }
+  .sug-item{ min-height:44px; align-items:center; }    /* tacto cómodo */
+
+  /* 4) Comportamiento y respiración */
+  .suggest{
+    max-height: clamp(220px, 40vh, 360px);
+    overscroll-behavior: contain;
+  }
+  .sug-item:hover{ background:#f3f4f6; border-left-color: var(--forest); }
+  .sug-name{ color: var(--forest); font-weight:750; }
+  .sug-depto{ color:#6b7280; }
+
+  /* 5) Responsive fine-tuning */
+  @media (max-width: 600px){
+    .wrap{ padding: 14px; }
+    .search{ grid-template-columns: 1fr auto; gap:.45rem; }
+    .search input[type="text"]{ padding:.7rem .85rem; }
+    .search button{ padding:.72rem .9rem; }
+    .dots{ gap:.35rem; grid-template-columns: repeat(10, minmax(12px, 1fr)); }
+  }
+
+  /* 6) Menos movimiento y modo oscuro */
+  @media (prefers-reduced-motion: reduce){
+    .barred{ transition:none; }
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#0b1020; --ink:#e5e7eb; }
+    body{ background:var(--bg); color:var(--ink); }
+    header{ background:linear-gradient(0deg,#0e1428,#0b1020); border-bottom-color:#1f2937; }
+    .card{ background:#0f172a; border-color:#1f2937; }
+    .status, .sub, .legend, .sug-depto{ color:#cbd5e1; }
+    .sug-item:hover{ background:#111827; }
+    .barwrap{ background: linear-gradient(0deg, #0f2a16, #0e2414); border-color:#1f3b22; }
+    .barlabel{ color:#e5e7eb; }
+  }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>¿Cuánta tierra tiene el 10% con más tierra?</h1>
+      <p class="sub">Escribe el nombre del municipio y selecciona de la lista para ver el indicador.</p>
+      <div class="search" role="search">
+        <input id="q" type="text" placeholder="Escribe un municipio (ej. Pitalito)" aria-label="Buscar municipio" autocomplete="off" />
+        <button id="go" type="button">Buscar</button>
+      </div>
+      <div id="suggest" class="suggest" hidden></div>
+      <p id="status" class="status" aria-live="polite">Cargando lista de municipios…</p>
+    </div>
+  </header>
+
+  <main>
+    <div class="wrap">
+      <section class="card" id="result" hidden>
+        <p class="legend">Representación visual</p>
+        <div class="dots" aria-hidden="true">
+          <span class="dot red"></span>
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+        </div>
+
+        <div class="barwrap" aria-hidden="true">
+          <div class="barred" id="bar"></div>
+          <div class="barlabel" id="barlabel">—%</div>
+        </div>
+
+        <p class="msg" id="msg"></p>
+        <p class="muted" id="src">
+            Fuente: UPRA 2021 — 
+            <a href="https://www.colombiaenmapas.gov.co/?e=-82.4653136035162,-1.7357240979881765,-66.02976672852054,11.781178648258638,4686&b=igac&u=0&t=30&servicio=1307" target="_blank" rel="noopener noreferrer">
+                Disponible en Colombia en Mapas (IGAC)
+            </a>. 
+            <span style="display:block; margin-top:4px;">
+                *Este indicador está condicionado por la calidad, cobertura y actualidad de la información catastral, cuya gestión corresponde a las autoridades catastrales municipales. En amplias zonas del país, el catastro presenta rezagos significativos o incluso ausencia de información, lo que limita la confiabilidad del indicador.
+            </span>
+        </p>
+
+      </section>
+    </div>
+  </main>
+
+  <script>
+    // === Config ===
+    const LAYER_URL = "https://services5.arcgis.com/PzzAFzyM92dtPsCS/arcgis/rest/services/DistribucionPropiedadRuralUPRA2021/FeatureServer/0";
+    const inputEl = document.getElementById('q');
+    const suggestEl = document.getElementById('suggest');
+    const statusEl = document.getElementById('status');
+    const resultEl = document.getElementById('result');
+    const barEl = document.getElementById('bar');
+    const barLabelEl = document.getElementById('barlabel');
+    const msgEl = document.getElementById('msg');
+
+    // === Utilidades visuales / helpers (no alteran cálculos del indicador) ===
+    const norm = s => (s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+    const escapeHTML = s => s.replace(/[&<>"'`=\/]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','/':'&#x2F;','`':'&#x60;','=':'&#x3D;'}[c]||c));
+
+    // === Datos ===
+    let municipios = [];
+
+    async function fetchAllFeatures(url, params, pageSize=2000){
+      let out = [], offset = 0, more = true;
+      while(more){
+        const p = new URLSearchParams({...params, resultOffset: offset, resultRecordCount: pageSize});
+        const res = await fetch(`${url}/query?${p.toString()}`, {mode:'cors'});
+        const data = await res.json();
+        out.push(...(data.features||[]));
+        more = data.exceededTransferLimit === true || (data.features||[]).length === pageSize;
+        offset += pageSize;
+      }
+      return out;
+    }
+
+    async function loadAllMunicipios(){
+      try{
+        const params = {
+          where:'1=1',
+          outFields:'MpNombre,Depto,Disparid_1',
+          returnGeometry:'false',
+          f:'json'
+        };
+        const feats = await fetchAllFeatures(LAYER_URL, params);
+        municipios = feats.map(f=>{
+          const a = f.attributes || {};
+          return {
+            MpNombre: (a.MpNombre||'').trim(),
+            Depto: (a.Depto||'').trim(),
+            Disparid_1: a.Disparid_1,
+            key: norm(a.MpNombre||'')
+          }
+        });
+        statusEl.textContent = 'Ingresa un municipio y elige de las sugerencias.';
+      }catch(e){
+        console.error(e);
+        statusEl.textContent = 'No fue posible cargar la lista. Intenta escribir un nombre y presiona Buscar.';
+      }
+    }
+
+    function renderSuggestions(items){
+      if(!items || !items.length){ suggestEl.hidden = true; suggestEl.innerHTML = ''; return; }
+      suggestEl.hidden = false;
+      suggestEl.innerHTML = items.slice(0, 20).map((a,i)=>{
+        const name = escapeHTML(a.MpNombre);
+        const depto = escapeHTML(a.Depto);
+        return `<div class="sug-item" data-i="${i}">
+          <div class="sug-name">${name}</div>
+          <div class="sug-depto">, ${depto}</div>
+        </div>`;
+      }).join('');
+      suggestEl.querySelectorAll('.sug-item').forEach((el,idx)=>{
+        el.addEventListener('click', ()=> choose(items[idx]));
+      });
+    }
+
+    function choose(a){
+      suggestEl.hidden = true;
+      inputEl.value = `${a.MpNombre}, ${a.Depto}`;
+      showResult(a);
+    }
+
+    // === Presentación del resultado (NO altera el cálculo del porcentaje) ===
+    function showResult(a){
+      // 'Disparid_1' representa cuántas veces el 10 % de los propietarios con más tierra concentran área en comparación con el 10 % que les correspondería bajo una distribución igualitaria,
+      // por eso se multiplica por 10, para poder hacer una afirmación de tipo 'En Puerto Asís (Putumayo), el 10% con más tierra concentra el 52.2% de la tierra rural.'
+      // más sobre esto en la fuente: https://www.colombiaenmapas.gov.co/?e=-75.675762822268,-1.8345530512904913,-72.81931750976875,11.877955613394604,4686&b=igac&u=0&t=30&servicio=1307
+      let pct = Number(a.Disparid_1) * 10;
+      if (!Number.isFinite(pct)) pct = 0;
+      pct = Math.max(0, Math.min(100, pct));
+
+      // Barra: convertimos porcentaje a 'inset-right'
+      const right = (100 - pct).toFixed(2) + '%';
+      barEl.style.inset = `0 ${right} 0 0`;
+      barLabelEl.textContent = `${pct.toFixed(1)}%`;
+
+      // Mensaje
+      const name = escapeHTML(a.MpNombre);
+      const dpto = escapeHTML(a.Depto);
+      msgEl.innerHTML = `En <strong>${name}</strong> (${dpto}), el 10% con más tierra concentra el <strong>${pct.toFixed(1)}%</strong> de la tierra rural.`;
+
+      resultEl.hidden = false;
+    }
+
+    // === Búsqueda básica (UI) ===
+    function searchLocal(q){
+      const k = norm(q);
+      if (!k) return [];
+      // Coincidencia simple por prefijo/contiene en MpNombre
+      const starts = municipios.filter(m => norm(m.MpNombre).startsWith(k));
+      const contains = municipios.filter(m => norm(m.MpNombre).includes(k) && !starts.includes(m));
+      return [...starts, ...contains].slice(0, 50);
+    }
+
+    // === Eventos ===
+    document.getElementById('go').addEventListener('click', ()=>{
+      const q = inputEl.value.trim();
+      const results = searchLocal(q);
+      if(results.length === 1){ choose(results[0]); }
+      else if(results.length > 1){ renderSuggestions(results); statusEl.textContent = `${results.length} resultados. Elige uno.`; }
+      else { suggestEl.hidden = true; statusEl.textContent = 'Sin coincidencias. Revisa la ortografía.'; }
+    });
+
+    inputEl.addEventListener('input', (e)=>{
+      const q = e.target.value;
+      const items = searchLocal(q);
+      if(items.length){ renderSuggestions(items); statusEl.textContent = 'Selecciona un municipio de la lista.'; }
+      else { suggestEl.hidden = true; statusEl.textContent = q.trim()? 'Sin coincidencias.' : 'Ingresa un municipio.'; }
+    });
+
+    window.addEventListener('click', (e)=>{
+      if(!suggestEl.contains(e.target) && e.target!==inputEl){ suggestEl.hidden = true; }
+    });
+
+    // Carga inicial
+    window.addEventListener('DOMContentLoaded', ()=>{
+      inputEl.focus();
+      loadAllMunicipios();
+    });
+  </script>
+</body>
+</html>
